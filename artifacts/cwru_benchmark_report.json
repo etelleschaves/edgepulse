@@ -1,0 +1,134 @@
+{
+  "runtime_seconds": 1.38,
+  "dataset": {
+    "name": "CWRU Bearing Data Center (12 kHz Drive-End physical accelerometer waveforms)",
+    "calibration_files": [
+      "97.mat (0 HP)",
+      "98.mat (1 HP)"
+    ],
+    "shifted_healthy_files": [
+      "99.mat (2 HP)",
+      "100.mat (3 HP)"
+    ],
+    "fault_files": [
+      "105.mat",
+      "118.mat",
+      "130.mat",
+      "209.mat"
+    ],
+    "n_calibration_windows": 1419,
+    "n_eval_healthy_windows": 1200,
+    "n_eval_fault_windows": 400
+  },
+  "static_conformal": {
+    "policy": "Static Conformal (calibrated 0-1 HP, no adaptation)",
+    "delay": null,
+    "target_alpha": 0.05,
+    "false_alarm_rate_pct": 4.25,
+    "fault_recall_pct": 100.0,
+    "bandwidth_saved_pct": 69.48,
+    "late_window_far_pct": 4.25
+  },
+  "delayed_aci_sweep": [
+    {
+      "policy": "Delayed-Label Online ACI (delay=0)",
+      "delay": 0,
+      "target_alpha": 0.05,
+      "false_alarm_rate_pct": 5.08,
+      "late_window_far_pct": 5.12,
+      "fault_recall_pct": 100.0,
+      "bandwidth_saved_pct": 68.87,
+      "final_effective_alpha": 0.0325,
+      "aci_updates_applied": 1200
+    },
+    {
+      "policy": "Delayed-Label Online ACI (delay=10)",
+      "delay": 10,
+      "target_alpha": 0.05,
+      "false_alarm_rate_pct": 5.17,
+      "late_window_far_pct": 5.25,
+      "fault_recall_pct": 100.0,
+      "bandwidth_saved_pct": 68.81,
+      "final_effective_alpha": 0.0325,
+      "aci_updates_applied": 1200
+    },
+    {
+      "policy": "Delayed-Label Online ACI (delay=50)",
+      "delay": 50,
+      "target_alpha": 0.05,
+      "false_alarm_rate_pct": 5.75,
+      "late_window_far_pct": 5.75,
+      "fault_recall_pct": 100.0,
+      "bandwidth_saved_pct": 68.39,
+      "final_effective_alpha": 0.055,
+      "aci_updates_applied": 1200
+    },
+    {
+      "policy": "Delayed-Label Online ACI (delay=150)",
+      "delay": 150,
+      "target_alpha": 0.05,
+      "false_alarm_rate_pct": 7.67,
+      "late_window_far_pct": 9.62,
+      "fault_recall_pct": 88.5,
+      "bandwidth_saved_pct": 69.78,
+      "final_effective_alpha": 0.0938,
+      "aci_updates_applied": 1200
+    },
+    {
+      "policy": "Delayed-Label Online ACI (delay=300)",
+      "delay": 300,
+      "target_alpha": 0.05,
+      "false_alarm_rate_pct": 7.42,
+      "late_window_far_pct": 9.12,
+      "fault_recall_pct": 100.0,
+      "bandwidth_saved_pct": 67.2,
+      "final_effective_alpha": 0.385,
+      "aci_updates_applied": 1200
+    }
+  ],
+  "fault_mode_recall": [
+    {
+      "fault_mode": "inner_race_007",
+      "n_windows": 150,
+      "recall_pct": 100.0,
+      "mean_rms": 0.2912,
+      "mean_kurtosis": 2.35
+    },
+    {
+      "fault_mode": "ball_007",
+      "n_windows": 150,
+      "recall_pct": 100.0,
+      "mean_rms": 0.1377,
+      "mean_kurtosis": -0.07
+    },
+    {
+      "fault_mode": "outer_race_007",
+      "n_windows": 150,
+      "recall_pct": 100.0,
+      "mean_rms": 0.668,
+      "mean_kurtosis": 4.57
+    },
+    {
+      "fault_mode": "inner_race_021",
+      "n_windows": 150,
+      "recall_pct": 100.0,
+      "mean_rms": 0.5221,
+      "mean_kurtosis": 4.48
+    }
+  ],
+  "end_to_end_chaos_perf": {
+    "frames_source": 400,
+    "frames_ingested": 362,
+    "frames_dropped_chaos": 38,
+    "windows_processed": 180,
+    "throughput_windows_per_sec": 2990.2,
+    "p50_window_latency_ms": 0.289,
+    "p95_window_latency_ms": 0.363,
+    "p99_window_latency_ms": 0.532,
+    "wal_records_written": 362,
+    "wal_records_recovered_after_crash": 362,
+    "wal_corrupt_tail_bytes_isolated": 20,
+    "parquet_rows_flushed": 180,
+    "bandwidth_saved_pct": 80.82
+  }
+}
