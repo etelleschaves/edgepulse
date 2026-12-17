@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "edgepulse"
+version = "0.1.0"
+description = "Edge-to-cloud streaming telemetry, binary protocol codecs, CRC32 WAL, streaming FFT spectral diagnostics, and delayed-label conformal drift alerting."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Emanuel Telles Chaves" }
+]
+keywords = [
+  "streaming-telemetry",
+  "dsp",
+  "fft",
+  "modbus",
+  "mqtt",
+  "conformal-prediction",
+  "anomaly-detection",
+  "parquet",
+]
+dependencies = [
+  "numpy>=2.0",
+  "scipy>=1.13",
+  "pyarrow>=17.0",
+  "duckdb>=1.1",
+  "rich>=13.9",
+  "typer>=0.12",
+  "stopcast @ git+https://github.com/etelleschaves/stopcast.git",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3",
+  "hypothesis>=6.100",
+  "ruff>=0.8",
+]
+
+[project.scripts]
+edgepulse = "edgepulse.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/edgepulse"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/edgepulse/cli.py" = ["B008"]
