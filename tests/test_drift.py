@@ -7,7 +7,13 @@ import math
 import numpy as np
 import pytest
 
-from edgepulse.drift import ConformalDriftGate, PageHinkleyDetector, RobustSpectralScorer
+from edgepulse.drift import (
+    ConformalDriftGate,
+    PageHinkleyDetector,
+    RelationalSpectralGuard,
+    RobustSpectralScorer,
+    extract_relational_spectral_vector,
+)
 from edgepulse.models import SpectralFeatures
 
 
@@ -410,3 +416,124 @@ def test_fault_labels_do_not_corrupt_aci_calibration() -> None:
     assert gate.aci_updates_applied == 0
     assert gate.effective_alpha == pytest.approx(0.05)
     assert gate.current_threshold() == pytest.approx(initial_threshold)
+
+
+def test_delay_damped_non_ruin_aci_prevents_inf_blindness_and_alpha_explosion() -> None:
+    """Large feedback delays (150-300) stay damped inside non-ruin bounds with 100% fault recall."""
+    rng = np.random.default_rng(909)
+    cal_healthy = _make_healthy_features(rng, 400, start_idx=0)
+    shifted_healthy = _make_healthy_features(rng, 900, start_idx=400, shift_scale=1.1)
+    faults = _make_fault_features(rng, 100, start_idx=1400)
+
+    gate_d0 = ConformalDriftGate(alpha=0.05, gamma=0.025, window_size=200, feedback_delay=0)
+    assert gate_d0.effective_gamma == pytest.approx(0.025)
+
+    for delay in (150, 300):
+        gate = ConformalDriftGate(
+            alpha=0.05,
+            gamma=0.025,
+            window_size=200,
+            feedback_delay=delay,
+        ).fit_baseline(cal_healthy)
+        assert gate.effective_gamma < gate.gamma
+
+        alpha_min, alpha_max = gate.alpha_bounds
+        assert alpha_min > 1.0 / (200 + 1)
+        assert alpha_max <= 0.15
+
+        for feat in shifted_healthy:
+            dec = gate.score_and_gate(feat, is_healthy_label=True)
+            assert math.isfinite(dec.threshold), f"Ruin +inf threshold at delay={delay}"
+            assert alpha_min - 1e-12 <= dec.effective_alpha <= alpha_max + 1e-12
+
+        fault_decisions = [gate.score_and_gate(feat, is_healthy_label=False) for feat in faults]
+        recall = sum(d.severity == "alert" for d in fault_decisions) / len(fault_decisions)
+        assert recall == pytest.approx(1.0)
+        assert all(math.isfinite(d.threshold) for d in fault_decisions)
+
+
+def test_relational_spectral_guard_load_invariant_and_zero_delay_backstop() -> None:
+    """Relational spectral band ratios ignore uniform amplitude scaling but catch resonance shifts immediately."""
+    rng = np.random.default_rng(1010)
+    cal_healthy = _make_healthy_features(rng, 500, start_idx=0)
+    gate = ConformalDriftGate(alpha=0.05, gamma=0.025, feedback_delay=300).fit_baseline(cal_healthy)
+    assert gate.relational_guard is not None
+    assert gate.relational_guard.is_fitted
+    assert math.isfinite(gate.relational_guard.threshold)
+
+    # 1) Uniform 3x energy scaling (pure load increase with identical spectral band proportions):
+    # relational vector stays almost identical -> guard must NOT trigger!
+    base = cal_healthy[10]
+    load_scaled = SpectralFeatures(
+        sensor_id=base.sensor_id,
+        window_idx=900,
+        timestamp_ns=base.timestamp_ns,
+        sample_rate_hz=base.sample_rate_hz,
+        rms=base.rms * math.sqrt(3.0),
+        peak_to_peak=base.peak_to_peak * math.sqrt(3.0),
+        crest_factor=base.crest_factor,
+        kurtosis=base.kurtosis,
+        skewness=base.skewness,
+        dominant_freq_hz=base.dominant_freq_hz,
+        spectral_centroid_hz=base.spectral_centroid_hz,
+        spectral_entropy=base.spectral_entropy,
+        band_low_energy=base.band_low_energy * 3.0,
+        band_mid_energy=base.band_mid_energy * 3.0,
+        band_high_energy=base.band_high_energy * 3.0,
+        total_spectral_energy=base.total_spectral_energy * 3.0,
+        harmonic_ratio=base.harmonic_ratio,
+        stuck_signal=False,
+    )
+    np.testing.assert_allclose(
+        extract_relational_spectral_vector(base),
+        extract_relational_spectral_vector(load_scaled),
+        atol=1e-5,
+    )
+    assert not gate.relational_guard.is_breached(load_scaled)
+
+    # 2) High-frequency bearing-impact resonance redistribution (total energy unchanged,
+    # energy shifts from low shaft band into high impact band): triggers zero-delay alert
+    # even when primary threshold is forced high (simulating a worst-case feedback blackout).
+    med = gate.scorer.medians
+    tot_e = float(med[11])
+    resonance_fault = SpectralFeatures(
+        sensor_id="motor-01",
+        window_idx=901,
+        timestamp_ns=base.timestamp_ns + 100,
+        sample_rate_hz=12_800.0,
+        rms=float(med[0]),
+        peak_to_peak=float(med[1]),
+        crest_factor=float(med[2]),
+        kurtosis=float(med[3]),
+        skewness=float(med[4]),
+        dominant_freq_hz=float(med[5]),
+        spectral_centroid_hz=float(med[6]),
+        spectral_entropy=float(med[7]),
+        band_low_energy=tot_e * 0.05,
+        band_mid_energy=tot_e * 0.15,
+        band_high_energy=tot_e * 0.80,
+        total_spectral_energy=tot_e,
+        harmonic_ratio=float(med[12]),
+        stuck_signal=False,
+    )
+    assert gate.relational_guard.is_breached(resonance_fault)
+    assert gate.relational_guard.top_contributing_invariant(resonance_fault) in {
+        "high_energy_frac",
+        "log_hi_lo_ratio",
+        "low_energy_frac",
+        "mid_energy_frac",
+    }
+
+    # Force primary alpha_t to 0.0 (+inf primary threshold) to prove zero-delay relational backstop works
+    gate.alpha_t = 0.0
+    assert math.isinf(gate.current_threshold())
+    dec = gate.score_and_gate(resonance_fault)
+    assert dec.severity == "alert"
+    assert dec.transmission == "transmit_raw"
+    assert dec.reason.startswith("relational_spectral_alert(top=")
+
+    # Parameter validation on RelationalSpectralGuard
+    with pytest.raises(ValueError, match="rel_alpha"):
+        RelationalSpectralGuard(rel_alpha=0.0)
+    with pytest.raises(ValueError, match="safety_margin"):
+        RelationalSpectralGuard(safety_margin=0.5)
