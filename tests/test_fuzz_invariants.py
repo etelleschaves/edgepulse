@@ -9,13 +9,13 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from hypothesis.extra import numpy as hnp
-from stopcast.conformal import finite_sample_conformal_quantile
 
 from edgepulse.invariants import (
     MQTT_MAX_REMAINING_LENGTH,
     PARSEVAL_REL_TOL,
     decode_mqtt_remaining_length,
     encode_mqtt_remaining_length,
+    finite_sample_conformal_quantile,
     verify_conformal_quantile_monotonicity,
     verify_crc32_integrity,
     verify_mqtt_remaining_length_roundtrip,

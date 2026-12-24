@@ -7,11 +7,29 @@ import zlib
 from collections.abc import Sequence
 
 import numpy as np
-from stopcast.conformal import finite_sample_conformal_quantile
 
 PARSEVAL_REL_TOL: float = 1e-6
 MQTT_MAX_REMAINING_LENGTH: int = 268_435_455  # 0x0FFFFFFF = 128**4 - 1
 CRC32_MASK: int = 0xFFFFFFFF
+
+
+def finite_sample_conformal_quantile(scores: np.ndarray, alpha: float) -> float:
+    """Compute exact finite-sample upper conformal quantile at miscoverage level ``alpha``.
+
+    Returns ``+inf`` when ``ceil((1 - alpha) * (n + 1)) > n`` (honest abstention under tiny ``n``).
+    """
+    arr = np.asarray(scores, dtype=np.float64)
+    arr = arr[np.isfinite(arr)]
+    n = len(arr)
+    if n == 0 or alpha <= 0.0:
+        return float("inf")
+    if alpha >= 1.0:
+        return float("-inf")
+    k = int(np.ceil((1.0 - alpha) * (n + 1)))
+    if k > n:
+        return float("inf")
+    # 1-indexed k-th order statistic -> 0-indexed k - 1
+    return float(np.partition(arr, k - 1)[k - 1])
 
 
 def verify_parseval_energy(
@@ -177,7 +195,7 @@ def verify_conformal_quantile_monotonicity(
 ) -> bool:
     """Verify ``q(alpha_1) >= q(alpha_2)`` whenever ``alpha_1 < alpha_2``.
 
-    Uses ``stopcast.conformal.finite_sample_conformal_quantile``.
+    Uses :func:`finite_sample_conformal_quantile`.
     """
     alpha_list = [float(a) for a in alphas]
     if any(math.isnan(a) for a in alpha_list):

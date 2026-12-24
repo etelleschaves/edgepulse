@@ -29,7 +29,6 @@ dependencies = [
   "duckdb>=1.1",
   "rich>=13.9",
   "typer>=0.12",
-  "stopcast @ git+https://github.com/etelleschaves/stopcast.git",
 ]
 
 [project.optional-dependencies]
@@ -44,9 +43,6 @@ edgepulse = "edgepulse.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/edgepulse"]
-
-[tool.hatch.metadata]
-allow-direct-references = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

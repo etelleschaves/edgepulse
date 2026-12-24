@@ -11,7 +11,7 @@ Combines four complementary layers for edge-to-cloud industrial telemetry:
 3. ``PageHinkleyDetector``: classic sequential change-point detector for persistent
    upward mean-shift drift in the anomaly-score stream.
 4. ``ConformalDriftGate``: finite-sample conformal calibration (via
-   ``stopcast.conformal.finite_sample_conformal_quantile``) paired with delay-damped,
+   ``edgepulse.invariants.finite_sample_conformal_quantile``) paired with delay-damped,
    non-ruin-clamped Adaptive Conformal Inference (ACI) and bandwidth-saving edge gating.
 """
 
@@ -22,8 +22,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
-from stopcast.conformal import finite_sample_conformal_quantile
 
+from edgepulse.invariants import finite_sample_conformal_quantile
 from edgepulse.models import (
     SPECTRAL_FEATURE_NAMES,
     AlertSeverity,
@@ -305,7 +305,7 @@ class ConformalDriftGate:
 
     Combines:
     - ``RobustSpectralScorer`` fitted on healthy calibration windows
-    - Finite-sample conformal quantile thresholding via ``stopcast.conformal``
+    - Finite-sample conformal quantile thresholding via ``edgepulse.invariants``
     - Delayed-label Adaptive Conformal Inference (Gibbs & Candes, 2021) where
       ground-truth maintenance/QA labels enter a FIFO queue and only update ``alpha_t``
       once ``len(queue) > feedback_delay``
